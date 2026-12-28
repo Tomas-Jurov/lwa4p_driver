@@ -32,6 +32,13 @@ def position(node):
     return rd(node, 0x6064, 0, "<i")
 
 
+def torque_actual(node):
+    """0x6077 torque actual value (INT16). The SCHUNK PowerBall modules put the
+    motor current here (FZI schunk_canopen_driver: "Schunk nodes write currents
+    into the torque_actual register"); unit not documented - raw value."""
+    return rd(node, 0x6077, 0, "<h")
+
+
 def sw_limits(node):
     return rd(node, 0x607D, 1, "<i"), rd(node, 0x607D, 2, "<i")
 

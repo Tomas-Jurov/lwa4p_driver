@@ -26,7 +26,8 @@
 | 🧭 **MoveIt 2** | Plan and execute from RViz or from Python; named poses `home`, `work1`, `work2`, `open`, `closed` |
 | 🌍 **Gazebo simulation** | Gazebo Classic (Humble) or Harmonic (Jazzy), same controller names as the real arm, physics-driven joints and working friction grasps |
 | 📷 **RealSense D435 on the wrist** | Hand–eye calibrated pose; RGB, aligned depth and a colored point cloud on RealSense-style topics, real and simulated |
-| 📏 **FTM 75 force-torque sensor** | Modelled between flange and gripper (geometry, mass, frames); driver on the AUX CAN publishes the raw channels |
+| 📏 **FTM 75 force-torque sensor** | Modelled between flange and gripper (geometry, mass, frames); driver on the AUX CAN publishes the raw channels and a calibrated, gravity-compensated wrench |
+| 🤝 **Hand-guiding (admittance control)** | Push or twist the gripper and the arm follows, with a gamepad dead-man, a travel fence and MoveIt collision checks |
 
 ## 🗺️ How it fits together
 
@@ -68,7 +69,8 @@ lwa4p_ws/                     ← this repo = a colcon workspace
 ├── docker/                   Humble container (Dockerfile) and Jazzy test environment (Dockerfile.jazzy, run_jazzy.sh)
 └── src/
     ├── lwa4p_description/    URDF/xacro: arm, WSG 50, RealSense D435, meshes
-    ├── lwa4p_driver/         CANopen arm driver, WSG 50 gripper node, CLI tools
+    ├── lwa4p_driver/         CANopen arm driver, WSG 50 gripper, FTM 75, admittance node, CLI tools
+    ├── lwa4p_canopen_driver/ C++ ros2_control arm driver (Interpolated Position mode, PDO + SYNC)
     ├── lwa4p_moveit_config/  MoveIt 2 config (Setup Assistant) + real.launch.py
     └── lwa4p_gazebo/         Gazebo world, launch, controllers, example scripts
 ```
@@ -268,9 +270,27 @@ Then plan and execute in RViz, or from your own MoveIt code. The interfaces are 
 | ✊ Grasp a 15 mm part (35 N) | `ros2 run lwa4p_driver gripper_cmd grip 15 --force 35` |
 | 📏 Read the FTM 75 (raw channels, counts) | `ros2 topic echo /ftm/raw` |
 | 📏 Tare the FTM 75 | `ros2 service call /ftm/bias std_srvs/srv/Trigger` |
+| 📏 Calibrated force (N, Nm), tool weight removed | `ros2 topic echo /ftm/wrench_external` |
 | ✋ Open / gripper state | `ros2 run lwa4p_driver gripper_cmd open` · `... state` |
 | 🧯 Reset faults | `ros2 service call /lwa4p_driver/reset std_srvs/srv/Trigger` |
 | 🛑 Disable (brakes close) | `ros2 service call /lwa4p_driver/disable std_srvs/srv/Trigger` |
+
+### 🤝 Hand-guiding (admittance control)
+
+Needs the Python driver (`real.launch.py`), the FTM 75 and a gamepad. The node starts in **dry run**: it only prints what it would do.
+
+```bash
+ros2 run joy joy_node                                     # gamepad
+ros2 run lwa4p_driver admittance --ros-args --params-file $(ros2 pkg prefix lwa4p_driver)/share/lwa4p_driver/config/admittance.yaml
+ros2 param set /admittance dry_run false                  # go live, BEFORE start
+ros2 service call /admittance/start std_srvs/srv/Trigger  # tares the FTM: hands OFF the gripper for ~5 s
+ros2 service call /admittance/stop std_srvs/srv/Trigger
+```
+
+Hold **LB** to move the tool with its orientation locked, **RB** to pivot it about the wrist, or both for all six axes. Release to stop. The button indices (6, 7) are those of the GameSir pad; for another gamepad set `button_position` and `button_orient`. Parameters and the full safety list are in `lwa4p_driver/config/admittance.yaml` and at the top of `admittance_node.py`.
+
+> [!NOTE]
+> The FTM calibration matrix in `lwa4p_driver/config/ftm.yaml` was fitted on this arm (residual about 0.4 N); it is not the SCHUNK factory matrix.
 
 <details>
 <summary><b>⚙️ Limits and hardware notes</b></summary>

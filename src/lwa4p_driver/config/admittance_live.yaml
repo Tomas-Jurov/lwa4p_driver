@@ -1,0 +1,5 @@
+# second params file: load AFTER admittance.yaml to go live (the base file stays in dry-run mode for safety)
+admittance:
+  ros__parameters:
+    dry_run: false
+    mode: full

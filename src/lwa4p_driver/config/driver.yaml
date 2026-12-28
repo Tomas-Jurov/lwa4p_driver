@@ -17,3 +17,5 @@ lwa4p_driver:
     goal_time_tolerance_s: 3.0
     enable_settle_s: 0.3
     controller_name: arm_controller
+    # motor current (0x6077, raw) in /joint_states effort; noisy (+-50), ~2 Hz slower loop
+    read_current: false

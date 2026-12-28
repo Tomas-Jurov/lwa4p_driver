@@ -1,0 +1,38 @@
+admittance:
+  ros__parameters:
+    dry_run: true             # true: only compute and print; set false to move the arm
+    mode: full                # full | translation | rotation
+    lock_world_axes: ""       # e.g. "z" (no up/down) or "z,rx,ry" (planar sliding, orientation locked)
+    force_deadband_n: 3.0     # pushes below this do nothing; the wrench is low-passed first (streaming noise is ~3 N peak)
+    torque_deadband_nm: 0.5   # tilting the tool (e.g. a push at the fingertips)
+    torque_deadband_twist_nm: 0.25  # twisting about the tool axis (joint 6 direction)
+    damping_twist_nm_s_rad: 1.5     # 0.75 Nm above the dead band -> 0.5 rad/s
+    damping_n_s_m: 150.0      # 15 N above the dead band -> 0.1 m/s. Stability needs  hand stiffness < 1.57*D/delay: 150 with ~0.3 s delay = 800 N/m
+    damping_nm_s_rad: 6.0     # tilting: 1.5 Nm above the dead band -> 0.25 rad/s
+    max_lin_m_s: 0.10
+    max_ang_rad_s: 0.40
+    max_joint_deg_s: 15.0
+    accel_lin_m_s2: 0.4
+    accel_ang_rad_s2: 1.0
+    smoothing_s: 0.03
+    overload_force_n: 100.0    # stop + disable above these
+    overload_torque_nm: 9.0
+    torque_about_tcp: false   # false: a push at the fingertips also tilts the gripper (pivot about the wrist); true: pure translation
+    auto_zero: true
+    arm_settle_s: 0.8         # live: wait after streaming starts, then tare (the baseline step of ~+460 counts settles within ~0.5 s)
+    quiet_force_n: 3.0        # mean |F| must stay below this after the tare (peak: 3x this); the phantom force is ~19 N
+    require_deadman: true     # live: the arm moves only while the gamepad button is held
+    deadman_button: 6         # /joy button index (the left bumper of the GameSir pad reads as 6)
+    max_travel_m: 0.50        # soft fence per button press (each press re-centres it): no outward motion beyond this distance
+    fence_hard_margin_m: 0.10 # hard stop this far beyond the soft fence
+    force_filter_s: 0.05      # low-pass on the wrench before the dead band (lets the dead band be small)
+    min_sv_arm: 0.10          # refuse to arm in a near-singular pose
+    singularity_floor: 0.06   # below this smallest Jacobian singular value, motion that makes it even smaller is blocked (moving out is always possible)
+    rate_hz: 40.0
+    osc_guard: true           # boost the damping automatically when the push direction keeps reversing
+    osc_boost_max: 4.0
+    tare_s: 1.4               # must exceed the ftm node's tare time (50 samples / 46 Hz = 1.1 s)
+    quiet_s: 0.6              # |F| must stay quiet this long after the tare
+    button_modes: true        # LB / RB select the mode and are the dead-man switch
+    button_position: 6        # /joy index of LB: hold = move the TCP, orientation locked
+    button_orient: 7          # /joy index of RB: hold = pivot the tool about the wrist centre (joints 1-3 still); both = full 6-DOF

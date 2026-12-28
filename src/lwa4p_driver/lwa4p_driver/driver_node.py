@@ -82,6 +82,18 @@ class Lwa4pDriver(Node):
         self.goal_tol = p("goal_tolerance_deg", 0.5).value * DEG
         self.goal_time = p("goal_time_tolerance_s", 3.0).value
         self.enable_settle = p("enable_settle_s", 1.0).value
+        # opt-in: motor current of each module (0x6077, raw INT16) -> JointState.effort.
+        # Costs ~2 Hz of loop rate; too noisy to sense hand pushes (use the FTM 75).
+        self.read_current = p("read_current", False).value
+        self.cur = [0.0] * len(self.node_ids)
+        # ---- velocity streaming (admittance / hand-guiding), opt-in via ~/stream_start ----
+        self.stream_max_vel = p("stream_max_velocity_deg_s", 15.0).value * DEG   # per joint, hard cap
+        self.stream_timeout = p("stream_timeout_s", 0.4).value                   # no command -> hold still
+        self.stream_lookahead = p("stream_lookahead_s", 0.25).value
+        self.stream_active = False
+        self.stream_v = [0.0] * len(self.node_ids)
+        self.stream_stamp = 0.0
+        self.stream_hold = None
         controller = p("controller_name", "arm_controller").value
         assert len(self.node_ids) == len(self.joint_names) == len(self.signs) == len(self.offsets)
 
@@ -129,6 +141,9 @@ class Lwa4pDriver(Node):
         self.create_service(Trigger, "~/enable", self.srv_enable, callback_group=cb)
         self.create_service(Trigger, "~/disable", self.srv_disable, callback_group=cb)
         self.create_service(Trigger, "~/reset", self.srv_reset, callback_group=cb)
+        self.create_service(Trigger, "~/stream_start", self.srv_stream_start, callback_group=cb)
+        self.create_service(Trigger, "~/stream_stop", self.srv_stream_stop, callback_group=cb)
+        self.create_subscription(JointState, "~/stream_cmd", self.on_stream_cmd, 10, callback_group=cb)
         self.action = ActionServer(
             self, FollowJointTrajectory, f"{controller}/follow_joint_trajectory",
             execute_callback=self.execute, goal_callback=self.on_goal,
@@ -157,6 +172,12 @@ class Lwa4pDriver(Node):
             try:
                 with self.can_lock:
                     q = [self.to_rad(i, ds402.position(n)) for i, n in enumerate(self.nodes)]
+                    if self.read_current:
+                        try:
+                            self.cur = [float(ds402.torque_actual(n)) for n in self.nodes]
+                        except Exception as e:   # object not supported: never trip the arm for it
+                            self.read_current = False
+                            self.get_logger().warn(f"reading 0x6077 (current) failed, disabled: {e}")
                     sw = None
                     if self.enabled and (cycle % 4 == 0 or self.traj is not None):
                         sw = [ds402.statusword(n) for n in self.nodes]
@@ -184,6 +205,9 @@ class Lwa4pDriver(Node):
                     self.trip(f"joint {self.joint_names[i]} statusword 0x{s:04X}"
                               f"{' FAULT, ' + error_text(err) if ds402.is_fault(s) else ' not enabled'}")
                     return
+        if self.stream_active and self.enabled:
+            self.stream_step(q)
+            return
         with self.state_lock:
             traj, t0 = self.traj, self.traj_t0
         if not self.enabled or traj is None:
@@ -213,6 +237,70 @@ class Lwa4pDriver(Node):
                 self.hold(q)
                 self.finish(FollowJointTrajectory.Result.GOAL_TOLERANCE_VIOLATED,
                             f"goal error {err_goal / DEG:.2f} deg")
+
+    # ---------- velocity streaming ----------
+    def on_stream_cmd(self, msg):
+        """Joint velocities (rad/s) from an external controller; applied by stream_step()."""
+        if not self.stream_active or len(msg.velocity) != len(msg.name):
+            return
+        try:
+            v = [msg.velocity[list(msg.name).index(n)] for n in self.joint_names]
+        except ValueError:
+            return
+        if not all(math.isfinite(x) for x in v):
+            return
+        self.stream_v, self.stream_stamp = v, time.time()
+
+    def stream_step(self, q):
+        """Follow the streamed joint velocities: target = q + v * lookahead, never beyond the drive limits.
+        No (fresh) command -> latched hold, so the arm cannot creep; a long silence leaves streaming mode."""
+        age = time.time() - self.stream_stamp
+        if age > 3.0:
+            self.stream_active = False
+            self.get_logger().warn("velocity stream silent for 3 s -> streaming mode off, holding position")
+            self.hold(q)
+            return
+        v = self.stream_v if age < self.stream_timeout else [0.0] * len(q)
+        look = self.stream_lookahead
+        moving = any(abs(x) > 0.05 * DEG for x in v)
+        if not moving:
+            if self.stream_hold is None:
+                self.stream_hold = list(q)             # latch once: re-latching the measured q every cycle would let gravity walk it
+            targets, speeds = self.stream_hold, [0.2 * DEG] * len(q)
+        else:
+            self.stream_hold = None
+            targets, speeds = [], []
+            for i in range(len(q)):
+                vi = max(-self.stream_max_vel, min(self.stream_max_vel, v[i]))
+                lo, hi = self.limits[i]
+                tgt = min(hi - self.limit_margin, max(lo + self.limit_margin, q[i] + vi * look))
+                targets.append(tgt)
+                speeds.append(max(0.2 * DEG, abs(tgt - q[i]) / look))
+        for i, n in enumerate(self.nodes):
+            ds402.send_target(n, self.to_mdeg(i, targets[i]), speeds[i] / DEG * 1000.0)
+
+    def srv_stream_start(self, req, res):
+        with self.state_lock:
+            busy = self.traj is not None
+        if not self.enabled:
+            res.success, res.message = False, "drives not enabled (call ~/enable)"
+        elif busy:
+            res.success, res.message = False, "a trajectory is running"
+        else:
+            self.stream_v, self.stream_stamp, self.stream_hold = [0.0] * len(self.nodes), time.time(), None
+            self.stream_active = True
+            res.success, res.message = True, (f"streaming on: max {self.stream_max_vel / DEG:.0f} deg/s per joint, "
+                                              f"hold if no command for {self.stream_timeout} s")
+        return res
+
+    def srv_stream_stop(self, req, res):
+        was = self.stream_active
+        self.stream_active = False
+        if self.enabled:
+            with self.can_lock:
+                self.hold(self.q)
+        res.success, res.message = True, "streaming off, holding position" if was else "streaming was not active"
+        return res
 
     # ---------- diagnostics ----------
     def trace_open(self):
@@ -283,6 +371,8 @@ class Lwa4pDriver(Node):
         m.name = self.joint_names
         m.position = q
         m.velocity = self.qd
+        if self.read_current:
+            m.effort = list(self.cur)          # raw 0x6077 values, see ds402.torque_actual
         self.pub.publish(m)
 
     # ---------- services ----------
@@ -356,6 +446,8 @@ class Lwa4pDriver(Node):
     def check_goal(self, jt):
         if not self.enabled:
             return False, "drives not enabled (call ~/enable)"
+        if self.stream_active:
+            return False, "velocity streaming is active (call ~/stream_stop first)"
         if sorted(jt.joint_names) != sorted(self.joint_names):
             return False, f"joint names {list(jt.joint_names)} != {self.joint_names}"
         if not jt.points:

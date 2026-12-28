@@ -5,6 +5,12 @@ ftm:
     rate_hz: 50.0              # the sensor answers up to 100 Hz; ~3 ms latency, ~5-10 % of requests unanswered
     frame_id: ftm_sensor_frame
     bias_samples: 50           # tare at start-up and on ~/bias
-    # Raw counts only: ~/raw and ~/magnitude are published, enough for contact detection.
-    # For calibrated forces add the sensor's 6x6 matrix as `calibration_matrix` (36 numbers, row-major,
-    # rows Fx Fy Fz Tx Ty Tz, N and Nm per count) and, for gravity compensation, `tool_mass` and `tool_com`.
+    # 6x6 calibration matrix, row-major, rows Fx Fy Fz Tx Ty Tz (N, Nm per raw count).
+    # NOT the factory matrix (not available): fitted on the arm from 16 wrist orientations with the
+    # bare gripper and a weighed 750 g bottle (two bottle attachments, displacement-anchored torque scale).
+    # Fit residual 0.41 N / 0.016 Nm, cross-validated 0.73 N / 0.043 Nm.
+    # Replace with the SCHUNK quality-sheet matrix if it turns up.
+    calibration_matrix: [-0.003591757, 0.010587892, -0.003219224, -0.004895799, -0.001033647, -0.017222693, -0.002950869, -0.004861769, 0.00079257, 0.00114857, 0.003195835, 0.006386608, -0.017093196, -0.000727354, 0.017450906, -0.000453642, -0.017266782, -0.000931807, 0.000426304, -9.5123e-05, -0.000126435, 9.42e-06, -0.000388472, 3.091e-05, -0.00035155, -0.000226869, -0.0004061, 0.000195254, -0.000257071, 0.000429407, -1.7053e-05, -0.00041562, 2.9324e-05, 0.000473669, -5.2028e-05, -0.000365422]
+    # tool (everything beyond the sensor) from the same fit, for gravity compensation
+    tool_mass: 0.8371
+    tool_com: [0.0029, -0.0006, 0.1123]
