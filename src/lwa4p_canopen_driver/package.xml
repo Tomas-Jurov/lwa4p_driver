@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>lwa4p_canopen_driver</name>
+  <version>0.1.0</version>
+  <description>C++ ros2_control driver for the SCHUNK LWA 4P: CANopen Interpolated Position mode with PDOs and SYNC. ROS 2 port of the approach of fzi-forschungszentrum-informatik/schunk_canopen_driver.</description>
+  <maintainer email="tomas.jurov@stuba.sk">tomas</maintainer>
+  <license>LGPL-3.0-only</license>
+  <url type="repository">https://github.com/fzi-forschungszentrum-informatik/schunk_canopen_driver</url>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>controller_manager_msgs</depend>
+  <depend>hardware_interface</depend>
+  <depend>pluginlib</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_lifecycle</depend>
+  <depend>std_srvs</depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>joint_trajectory_controller</exec_depend>
+  <exec_depend>lwa4p_description</exec_depend>
+  <exec_depend>lwa4p_driver</exec_depend>
+  <exec_depend>lwa4p_moveit_config</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!-- The LWA 4P description plus the ros2_control block of the C++ CANopen driver.
+     can_interface:=sim runs simulated drives, nothing needs to be connected. -->
+<robot name="lwa4p" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="can_interface" default="can0"/>
+  <xacro:arg name="max_velocity" default="30"/>
+  <!-- current limit of the ERB 145 joints 1-4 in A (factory 18.7 A); 0 = leave as is.
+       Keeps fast moves of joints 2/3 from collapsing a weak 24 V supply. -->
+  <xacro:arg name="max_current" default="0"/>
+  <!-- joint 2 (shoulder, lifts the whole arm) separately; -1 = same as max_current -->
+  <xacro:arg name="max_current_j2" default="-1"/>
+  <xacro:include filename="$(find lwa4p_description)/urdf/lwa4p.urdf.xacro"/>
+
+  <!-- joint zero offsets from the kinematic calibration (rad, true = drive + offset) -->
+  <xacro:property name="cal" value="${xacro.load_yaml('$(find lwa4p_canopen_driver)/config/joint_offsets.yaml')}"/>
+  <xacro:macro name="canopen_joint" params="name node max_current:=0">
+    <joint name="${name}">
+      <param name="node_id">${node}</param>
+      <param name="offset_rad">${cal['joint_offsets_rad'][name]}</param>
+      <param name="max_current_a">${max_current}</param>
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="Lwa4pCanopen" type="system">
+    <hardware>
+      <plugin>lwa4p_canopen_driver/Lwa4pSystem</plugin>
+      <param name="can_interface">$(arg can_interface)</param>
+      <param name="interpolation_period_ms">8</param>
+      <param name="enable_settle_s">0.3</param>
+      <param name="max_velocity_deg_s">$(arg max_velocity)</param>
+      <param name="tracking_limit_deg">8</param>
+      <param name="limit_margin_deg">2</param>
+      <param name="trajectory_controller">arm_controller</param>
+    </hardware>
+    <xacro:canopen_joint name="arm_1_joint" node="3" max_current="$(arg max_current)"/>
+    <xacro:canopen_joint name="arm_2_joint" node="4"
+      max_current="${'$(arg max_current_j2)' if float('$(arg max_current_j2)') >= 0 else '$(arg max_current)'}"/>
+    <xacro:canopen_joint name="arm_3_joint" node="5" max_current="$(arg max_current)"/>
+    <xacro:canopen_joint name="arm_4_joint" node="6" max_current="$(arg max_current)"/>
+    <xacro:canopen_joint name="arm_5_joint" node="7"/>
+    <xacro:canopen_joint name="arm_6_joint" node="8"/>
+  </ros2_control>
+</robot>

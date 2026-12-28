@@ -1,0 +1,6 @@
+<library path="lwa4p_canopen_driver">
+  <class name="lwa4p_canopen_driver/Lwa4pSystem" type="lwa4p_canopen::Lwa4pSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>SCHUNK LWA 4P over CANopen, Interpolated Position mode</description>
+  </class>
+</library>

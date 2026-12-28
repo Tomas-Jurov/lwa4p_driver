@@ -1,0 +1,33 @@
+<launch>
+  <!-- C++ CANopen arm driver (ros2_control). Drives start disabled:
+       ros2 service call /lwa4p_driver/enable std_srvs/srv/Trigger
+       can_interface:=sim runs simulated drives. -->
+  <arg name="can_interface" default="can0"/>
+  <arg name="max_velocity" default="30" description="slew limit of every joint, deg/s"/>
+  <arg name="max_current" default="0" description="current limit of joints 1-4 in A, 0 = factory (18.7 A)"/>
+  <arg name="max_current_j2" default="-1" description="joint 2 current limit in A, -1 = max_current"/>
+  <arg name="gripper" default="true"/>
+  <arg name="gripper_channel" default="can1"/>
+  <arg name="ftm" default="true"/>
+  <let name="description" value="$(command 'xacro $(find-pkg-share lwa4p_canopen_driver)/urdf/lwa4p_canopen.urdf.xacro can_interface:=$(var can_interface) max_velocity:=$(var max_velocity) max_current:=$(var max_current) max_current_j2:=$(var max_current_j2)')"/>
+
+  <node pkg="controller_manager" exec="ros2_control_node" output="screen">
+    <param name="robot_description" value="$(var description)" type="str"/>
+    <param from="$(find-pkg-share lwa4p_canopen_driver)/config/controllers.yaml"/>
+  </node>
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" output="log">
+    <param name="robot_description" value="$(var description)" type="str"/>
+  </node>
+  <node pkg="controller_manager" exec="spawner" args="joint_state_broadcaster -c /controller_manager"/>
+  <!-- activated by ~/enable, once the drives hold their position -->
+  <node pkg="controller_manager" exec="spawner" args="arm_controller -c /controller_manager --inactive --param-file $(find-pkg-share lwa4p_canopen_driver)/config/controllers.yaml"/>
+
+  <node if="$(var gripper)" pkg="lwa4p_driver" exec="gripper" name="gripper" output="screen">
+    <param from="$(find-pkg-share lwa4p_driver)/config/gripper.yaml"/>
+    <param name="can_channel" value="$(var gripper_channel)"/>
+  </node>
+  <node if="$(var ftm)" pkg="lwa4p_driver" exec="ftm" name="ftm" output="screen">
+    <param from="$(find-pkg-share lwa4p_driver)/config/ftm.yaml"/>
+    <param name="can_channel" value="$(var gripper_channel)"/>
+  </node>
+</launch>

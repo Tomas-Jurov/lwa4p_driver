@@ -1,0 +1,11 @@
+# Encoder zero offsets of the LWA 4P (rad, true joint angle = drive angle + offset).
+# Kinematic calibration 2026-11-10: 36 ChArUco views + 12 fingertip touches,
+# board points 1.27 mm RMS, touches 0.22 mm RMS (~/Documents/schunk/calib_20261110).
+# Joint 1 is not observable (it only turns the world) and stays 0; joint 6 is folded into the hand-eye.
+joint_offsets_rad:
+  arm_1_joint: 0.0
+  arm_2_joint: -0.017238
+  arm_3_joint: 0.024712
+  arm_4_joint: -0.011664
+  arm_5_joint: -0.009062
+  arm_6_joint: 0.0

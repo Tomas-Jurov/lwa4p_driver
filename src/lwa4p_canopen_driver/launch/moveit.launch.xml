@@ -1,0 +1,20 @@
+<launch>
+  <!-- C++ driver + MoveIt + RViz, the replacement for lwa4p_moveit_config real.launch.py -->
+  <arg name="can_interface" default="can0"/>
+  <arg name="max_velocity" default="30" description="slew limit of every joint, deg/s"/>
+  <arg name="max_current" default="0" description="current limit of joints 1-4 in A, 0 = factory (18.7 A)"/>
+  <arg name="max_current_j2" default="-1" description="joint 2 current limit in A, -1 = max_current"/>
+  <arg name="gripper" default="true"/>
+  <arg name="ftm" default="true"/>
+  <arg name="rviz" default="true"/>
+  <include file="$(find-pkg-share lwa4p_canopen_driver)/launch/bringup.launch.xml">
+    <arg name="can_interface" value="$(var can_interface)"/>
+    <arg name="max_velocity" value="$(var max_velocity)"/>
+    <arg name="max_current" value="$(var max_current)"/>
+    <arg name="max_current_j2" value="$(var max_current_j2)"/>
+    <arg name="gripper" value="$(var gripper)"/>
+    <arg name="ftm" value="$(var ftm)"/>
+  </include>
+  <include file="$(find-pkg-share lwa4p_moveit_config)/launch/move_group.launch.py"/>
+  <include if="$(var rviz)" file="$(find-pkg-share lwa4p_moveit_config)/launch/moveit_rviz.launch.py"/>
+</launch>
