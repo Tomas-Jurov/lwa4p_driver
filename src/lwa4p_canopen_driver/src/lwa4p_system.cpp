@@ -626,9 +626,11 @@ return_type Lwa4pSystem::write(const rclcpp::Time & time, const rclcpp::Duration
     }
     return return_type::OK;
   }
-  // the controllers sampled their output for `time` (system clock, taken at the
-  // start of this loop); write() itself runs a variable time later
-  const double t = time.seconds();
+  // the commands belong to `time`. Its clock depends on the ROS distribution (Humble:
+  // system, Jazzy: steady), so only the age is taken from it and put on now(), the clock
+  // that cycle_loop() uses
+  const double age = (rclcpp::Clock(time.get_clock_type()).now() - time).seconds();
+  const double t = now() - age;
   std::lock_guard<std::mutex> lock(cmd_mutex_);
   for (auto & j : joints_) {
     j->cmd_prev = j->cmd_last;
@@ -680,13 +682,11 @@ void Lwa4pSystem::cycle_loop()
     const double t = now();
     // evaluate the command at the grid instant this SYNC belongs to, not at the (possibly
     // late) wake-up: a late SYNC then delays the step instead of making it bigger
-    const double t_sys =
-      std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count() -
-      std::max(0.0, lag);
+    const double t_grid = t - std::max(0.0, lag);
     {
       std::lock_guard<std::mutex> lock(cmd_mutex_);
       const double span = cmd_last_t_ - cmd_prev_t_;
-      const double age = t_sys - cmd_last_t_;
+      const double age = t_grid - cmd_last_t_;
       const double ahead = std::clamp(age, 0.0, 1.5e-3 * period_ms_);
       if (follow_ && cmd_prev_t_ > 0.0) {
         if (age > 1.5e-3 * period_ms_) {
