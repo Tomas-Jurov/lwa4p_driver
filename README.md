@@ -209,10 +209,14 @@ The blue caps and plastic tubes are loose bodies. Known limitation: a tube close
 | Plan and execute | `/move_action` | `moveit_msgs/action/MoveGroup` |
 | Arm trajectories | `/arm_controller/follow_joint_trajectory` | `control_msgs/action/FollowJointTrajectory` |
 | Joint states | `/joint_states` | `sensor_msgs/msg/JointState` |
+| Gripper reading (real WSG 50 only) | `/gripper/state` (gap in m, force in N) | `sensor_msgs/msg/JointState` |
+| Grasp state (real WSG 50 only) | `/gripper/grasp_state` (`HOLDING`, `PART LOST`, ..., see `wsg50.py`) | `std_msgs/msg/String` |
 | Planning groups | `arm` (tip `gripper_tcp`), `gripper` (`gripper_joint` = fingertip gap in m) | SRDF |
 | Named poses | `home`, `work1`, `work2` · gripper `open`, `tube_15mm`, `closed` | SRDF |
 
 In the simulation the gripper is a `FollowJointTrajectory` controller (`/gripper_controller/follow_joint_trajectory`). On the real WSG 50 it is a `GripperCommand` action (`/gripper_controller/gripper_cmd`). Planning through MoveIt's `gripper` group works on both.
+
+The real gripper publishes only fresh readings: its topics and `gripper_joint` pause while the gripper executes a command, and stop if it does not answer. Silence does not mean that the part was lost.
 
 ### 📷 Camera topics
 
