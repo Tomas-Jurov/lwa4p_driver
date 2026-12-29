@@ -15,15 +15,20 @@
        model (fingertips 162 mm above the housing bottom) -> now 152 mm, +-3 mm.
        Confirmed by hand: the fingers are ~79 mm long and bolted to the side of
        the 24 mm base jaws -> 55 mm above the jaw top (finger_l 55.5 mm).
+     Measured again with a ruler and photos (2026-12-29), from the arm flange:
+       gripper housing 77 mm, fingertips 235 mm. The housing sits 6 mm closer to
+       the flange than modelled: adapter_h 20 -> 14 mm, finger_l 55.5 -> 61.5 mm,
+       so the fingertips and gripper_tcp stay where they were.
+       The hand measurement above (fingers 55 mm over the jaws) is 6 mm short
+       of the new finger_l; which part of the gripper holds that 6 mm is unknown.
      NOT measured yet (change when you know them):
-       adapter_h (flange -> housing bottom; consistent with the touch, so 20 mm
-       looks right), jaw_d (jaw depth in y), finger_t / finger_w.
+       jaw_d (jaw depth in y), finger_t / finger_w.
 
      gripper_joint = fingertip GAP in metres (same number the gripper node,
      MoveIt and `arm_cmd.sh grip` use). Each finger mimics half of it. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:macro name="wsg50" params="parent yaw:=0">
-    <xacro:property name="adapter_h" value="0.020"/>
+    <xacro:property name="adapter_h" value="0.014"/>
     <xacro:property name="body_x" value="0.146"/>
     <xacro:property name="body_y" value="0.050"/>
     <xacro:property name="body_h" value="0.0725"/>
@@ -33,7 +38,7 @@
     <xacro:property name="jaw_inset" value="0.00975"/>
     <xacro:property name="finger_t" value="0.020"/>
     <xacro:property name="finger_w" value="0.030"/>
-    <xacro:property name="finger_l" value="0.0555"/>
+    <xacro:property name="finger_l" value="0.0615"/>
     <xacro:property name="gap_max" value="0.0895"/>
 
     <material name="wsg_grey"><color rgba="0.6 0.6 0.62 1.0"/></material>
