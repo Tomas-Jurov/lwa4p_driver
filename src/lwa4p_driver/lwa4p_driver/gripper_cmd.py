@@ -30,7 +30,7 @@ def main():
                     m = box["m"]
                     print(f"gap {m.position[0] * 1000:.1f} mm, force {m.effort[0]:.1f} N")
                     return
-            sys.exit("no gripper/state - is the gripper node running?")
+            sys.exit("no fresh gripper/state - node not running, gripper busy or not answering")
 
         if a.action in ("open", "home", "stop"):
             c = n.create_client(Trigger, f"gripper/{a.action}")

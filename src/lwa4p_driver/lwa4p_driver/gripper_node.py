@@ -8,6 +8,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
 from lwa4p_driver.wsg50 import E_SUCCESS, STATUS, WSG
@@ -47,6 +48,7 @@ class GripperNode(Node):
 
         cb = ReentrantCallbackGroup()
         self.pub = self.create_publisher(JointState, "gripper/state", 10)
+        self.grasp_pub = self.create_publisher(String, "gripper/grasp_state", 10)   # see wsg50.GRASP_STATE
         # same value as the URDF/MoveIt joint "gripper_joint" (fingertip gap, m)
         self.js_pub = self.create_publisher(JointState, "joint_states", 10)
         self.create_timer(1.0 / rate, self.publish, callback_group=cb)
@@ -70,24 +72,30 @@ class GripperNode(Node):
         self.gstate = self.wsg.grasping_state()
 
     def publish(self):
-        if self.lock.acquire(blocking=False):
-            try:
-                self.poll()
-            except Exception as e:
-                self.get_logger().warn(f"poll failed: {e}", throttle_duration_sec=5.0)
-            finally:
-                self.lock.release()
+        # only fresh readings: nothing is published while a command moves the gripper or it does not answer
+        if not self.lock.acquire(blocking=False):
+            return
+        try:
+            self.poll()
+            stamp = self.get_clock().now().to_msg()
+            gap_mm, force_n, gstate = self.gap_mm, self.force_n, self.gstate
+        except Exception as e:
+            self.get_logger().warn(f"poll failed: {e}", throttle_duration_sec=5.0)
+            return
+        finally:
+            self.lock.release()
         m = JointState()
-        m.header.stamp = self.get_clock().now().to_msg()
+        m.header.stamp = stamp
         m.name = ["gripper_gap"]
-        m.position = [self.gap_mm / 1000.0]
-        m.effort = [self.force_n]
+        m.position = [gap_mm / 1000.0]
+        m.effort = [force_n]
         self.pub.publish(m)
         j = JointState()
-        j.header.stamp = m.header.stamp
+        j.header.stamp = stamp
         j.name = ["gripper_joint"]
-        j.position = [max(0.0, self.gap_mm) / 1000.0]
+        j.position = [max(0.0, gap_mm) / 1000.0]
         self.js_pub.publish(j)
+        self.grasp_pub.publish(String(data=gstate))
 
     def prepare(self):
         flags, names = self.wsg.system_state()
