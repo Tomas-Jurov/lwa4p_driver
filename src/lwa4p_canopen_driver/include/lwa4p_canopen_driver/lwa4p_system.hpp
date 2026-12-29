@@ -281,8 +281,8 @@ private:
   std::string trip_reason_;
   std::mutex cycle_mutex_;            ///< One cycle at a time (cycle thread, shutdown frames).
   std::mutex cmd_mutex_;              ///< Guards Joint::cmd_* and the command times.
-  double cmd_prev_t_{0.0};            ///< Time of the previous write() (system clock, s).
-  double cmd_last_t_{0.0};            ///< Time of the last write() (system clock, s).
+  double cmd_prev_t_{0.0};            ///< Time of the previous write() (steady clock, s).
+  double cmd_last_t_{0.0};            ///< Time of the last write() (steady clock, s).
 
   std::atomic<bool> running_{false};  ///< Threads keep running.
   std::atomic<bool> cyclic_{false};   ///< PDO cycle active (between activate and deactivate).
